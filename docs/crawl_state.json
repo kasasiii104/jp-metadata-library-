@@ -4,21 +4,21 @@
   },
   "hitomi": {
     "resource_base": "https://ltn.gold-usergeneratedcontent.net",
-    "backfill_offset": 41070,
+    "backfill_offset": 41130,
     "backfill_complete": false
   },
   "3hentai": {
     "browse_mode": "browse-query-page",
-    "backfill_page": 1916
+    "backfill_page": 1918
   },
   "hentaifox": {},
   "asmhentai": {
-    "detail_cursor": 0
+    "detail_cursor": 8
   },
   "nhentai": {
     "backfill_complete": false,
     "detail_failures": {},
-    "latest_id": 700239,
+    "latest_id": 700301,
     "backfill_before_id": 697812,
     "backfill_page": 14,
     "backfill_remaining": 2480
