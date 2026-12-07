@@ -76,13 +76,52 @@ class NhentaiAuditTests(unittest.TestCase):
                 self.assertTrue(status["stopped"])
                 self.assertEqual(len(self.saved()), 2)
 
+    def test_stopped_audit_saves_current_cursors_and_zero_collect_counts(self):
+        self.save_items([self.item("14")])
+        state = {"latest_id": 14, "backfill_before_id": 8, "backfill_remaining": 2}
+        c.save_json(c.STATE_FILE, {"nhentai": state})
+        count_keys = ("discovered", "accepted_raw", "accepted", "latest_new", "backfill_processed",
+                      "skipped_non_japanese", "detail_errors", "detail_successes", "skipped_failed",
+                      "search_calls", "detail_calls")
+        flag_keys = ("rate_limited", "latest_gap", "deadline_reached", "partial")
+        unset_keys = ("deadline_stage", "latest_boundary_page", "latest_window_start",
+                      "latest_cap", "latest_gap_floor", "latest_resume_floor", "latest_pending_ids",
+                      "collect_remaining_before_restart_sec", "collect_entry_remaining_sec")
+        last_success = "2026-12-04T00:00:00+00:00"
+        c.save_json(c.STATUS_FILE, {"nhentai": {
+            **dict.fromkeys(count_keys, 4), **dict.fromkeys(flag_keys, True),
+            **dict.fromkeys(unset_keys, 1), "deadline_stage": "latest_process",
+            "status": "ok", "latest_id_before": 10, "latest_id_after": 14,
+            "backfill_before_id_before": 9, "backfill_before_id_after": 8,
+            "backfill_remaining": 3, "deadline_sec": 999, "last_success": last_success,
+        }})
+
+        collect = Mock()
+        with patch.dict(c.SOURCES, {"nhentai": collect}), patch.object(
+            c.nhentai, "_detail", side_effect=c.nhentai.HTTPError(403),
+        ), patch.object(c.nhentai, "NH_COLLECT_DEADLINE_SEC", 600):
+            self.assertEqual(c.main(), 0)
+
+        collect.assert_not_called()
+        status = c.load_json(c.STATUS_FILE, {})["nhentai"]
+        expected = {
+            **dict.fromkeys(count_keys, 0), **dict.fromkeys(flag_keys, False),
+            **dict.fromkeys(unset_keys), "status": "error",
+            "latest_id_before": 14, "latest_id_after": 14,
+            "backfill_before_id_before": 8, "backfill_before_id_after": 8,
+            "backfill_remaining": 2, "deadline_sec": 600, "last_success": last_success,
+        }
+        self.assertEqual({key: status[key] for key in expected}, expected)
+        self.assertTrue(status["existing_tag_audit"]["stopped"])
+        self.assertEqual(c.load_json(c.STATE_FILE, {})["nhentai"], state)
+
     def test_audit_and_collect_share_detail_budget_and_skip_attempted_ids(self):
         self.save_items([self.item("9000001"), self.item("9000002")])
         with patch.dict(c.SOURCES, {"nhentai": c.nhentai.collect}, clear=True), patch.multiple(
             c.nhentai, NH_MAX_DETAILS_PER_RUN=3, NH_INITIAL_BACKFILL_ITEMS=0,
-        ), patch.object(c.nhentai, "_search_page", return_value=[
+        ), patch.object(c.nhentai, "_get_json", return_value={"result": [
             {"id": gid} for gid in range(9000004, 9000000, -1)
-        ]), patch.object(c.nhentai, "polite_sleep"), patch.object(
+        ]}), patch.object(c.nhentai, "polite_sleep"), patch.object(
             c.nhentai, "_detail", side_effect=[
                 {"id": 9000001, "tags": [{"type": "tag", "name": "sample"}]},
                 c.nhentai.HTTPError(500),
@@ -99,15 +138,28 @@ class NhentaiAuditTests(unittest.TestCase):
         self.assertIn("nhentai:9000003", saved)
         self.assertNotIn("nhentai:9000004", saved)
 
-    def test_audit_and_collect_share_deadline(self):
+    def test_audit_and_collect_use_separate_deadlines(self):
         self.save_items([self.item("9000001")])
+        clock = 0
+
+        def fetch_detail(session, gid):
+            nonlocal clock
+            if gid == "9000001":
+                clock = c.nhentai.NH_RUN_DEADLINE_SEC
+            return {"id": int(gid), "tags": [{"type": "language", "name": "japanese"}]}
+
         with patch.dict(c.SOURCES, {"nhentai": c.nhentai.collect}, clear=True), patch.object(
-            c.nhentai.time, "monotonic", side_effect=[0, 0, c.nhentai.NH_RUN_DEADLINE_SEC],
-        ), patch.object(c.nhentai, "_search_page") as search, patch.object(
-            c.nhentai, "_detail", return_value={"id": 9000001, "tags": []},
+            c.nhentai.time, "monotonic", side_effect=lambda: clock,
+        ), patch.object(c.nhentai, "polite_sleep"), patch.object(
+            c.nhentai, "NH_INITIAL_BACKFILL_ITEMS", 0,
+        ), patch.object(c.nhentai, "_get_json", return_value={"result": [
+            {"id": 9000002}, {"id": 9000001},
+        ]}) as search, patch.object(
+            c.nhentai, "_detail", side_effect=fetch_detail,
         ) as detail:
             self.assertEqual(c.main(), 0)
-        detail.assert_called_once()
-        search.assert_not_called()
+        self.assertEqual([call.args[1] for call in detail.call_args_list], ["9000001", "9000002"])
+        search.assert_called_once()
         status = c.load_json(c.STATUS_FILE, {})["nhentai"]
-        self.assertTrue(status["deadline_reached"])
+        self.assertFalse(status["deadline_reached"])
+        self.assertEqual(status["collect_remaining_before_restart_sec"], 0)

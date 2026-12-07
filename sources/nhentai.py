@@ -5,9 +5,9 @@ from typing import Any
 
 import requests
 
-from config import (NH_LATEST_PAGES, NH_MAX_DETAILS_PER_RUN, NH_INITIAL_BACKFILL_ITEMS,
+from config import (NH_LATEST_PAGES, NH_LATEST_WINDOW_PAGES, NH_MAX_DETAILS_PER_RUN, NH_INITIAL_BACKFILL_ITEMS,
                     NH_BACKFILL_SEEK_PAGES, NH_SEARCH_DELAY_SEC, NH_DETAIL_DELAY_SEC,
-                    NH_DETAIL_MAX_FAILURES, NH_REQUEST_TIMEOUT, NH_RUN_DEADLINE_SEC)
+                    NH_DETAIL_MAX_FAILURES, NH_REQUEST_TIMEOUT, NH_RUN_DEADLINE_SEC, NH_COLLECT_DEADLINE_SEC)
 from sources.common import HEADERS, is_valid_source_id, iso_from_unix, polite_sleep, unique_strings
 from sources.net_policy import URLPolicyError, guarded_request
 from sources.reader_policy import (
@@ -48,12 +48,18 @@ def _valid_id(gid: str) -> bool:
 
 
 def _search_page(session: requests.Session, page: int) -> list[dict]:
+    rows, _ = _search_page_with_num_pages(session, page)
+    return rows
+
+
+def _search_page_with_num_pages(session: requests.Session, page: int) -> tuple[list[dict], int | None]:
     payload = _get_json(session, SEARCH_URL.format(page=int(page)))
     rows = payload.get("result")
     if not isinstance(rows, list) or any(not isinstance(row, dict) or
                                             not _valid_id(str(row.get("id", ""))) for row in rows):
         raise ValueError("invalid search result")
-    return rows
+    num_pages = payload.get("num_pages")
+    return rows, num_pages if type(num_pages) is int and num_pages >= 0 else None
 
 
 def _detail(session: requests.Session, gid: str) -> dict:
@@ -131,9 +137,20 @@ def _normalize(raw: dict[str, Any], fallback_thumb: str = "") -> dict[str, Any] 
 
 
 class DetailRun:
-    def __init__(self):
-        self.deadline = time.monotonic() + NH_RUN_DEADLINE_SEC
+    def __init__(self, *, seconds: float | None = None):
         self.audited_ids: set[str] = set()
+        self.deadline = None
+        self.restart(NH_RUN_DEADLINE_SEC if seconds is None else seconds)
+
+    def restart(self, seconds: float | None = None):
+        now = time.monotonic()
+        self.remaining_before_restart = (None if self.deadline is None
+                                         else max(0.0, self.deadline - now))
+        self.deadline_sec = NH_COLLECT_DEADLINE_SEC if seconds is None else seconds
+        self.deadline = now + self.deadline_sec
+
+    def remaining_seconds(self):
+        return max(0.0, self.deadline - time.monotonic())
 
     def expired(self):
         return time.monotonic() >= self.deadline
@@ -209,7 +226,8 @@ def audit_existing_details(gallery_ids: list[str], tag_ids: set[str],
 
 def collect(state: dict | None = None, *, run: DetailRun | None = None) -> tuple[list[dict], dict, dict]:
     shared_run = run is not None
-    run = run if run is not None else DetailRun()
+    run = run if run is not None else DetailRun(seconds=NH_COLLECT_DEADLINE_SEC)
+    entry_remaining = run.remaining_seconds()
     original = copy.deepcopy(state or {})
     new = copy.deepcopy(original)
     for key in ("latest_id", "backfill_before_id", "backfill_page", "backfill_remaining"):
@@ -243,25 +261,43 @@ def collect(state: dict | None = None, *, run: DetailRun | None = None) -> tuple
     confirmation_used = False
     budget = NH_MAX_DETAILS_PER_RUN - len(run.audited_ids)
     latest_before = int(new.get("latest_id") or 0)
+    resume_floor = new.pop("latest_resume_floor", None)
+    if type(resume_floor) is not int or resume_floor <= latest_before:
+        resume_floor = None
+    stored_floor = resume_floor
+    raw_pending = new.pop("latest_pending_ids", None)
+    pending_ids = set()
+    if latest_before and isinstance(raw_pending, list):
+        pending_ids = {gid for gid in raw_pending if type(gid) is int and gid > latest_before}
+    observed_latest = {}
     back_before = new.get("backfill_before_id")
+    latest_boundary_page = latest_window_start = None
+    latest_cap = latest_gap_floor = None
+    latest_done = False
+    stage = "latest_seek"
+    deadline_stage = None
     counts = dict(latest_new=0, backfill_processed=0, skipped_non_japanese=0,
                   detail_errors=0, detail_successes=0, skipped_failed=0, rate_limited=False,
                   latest_gap=False, deadline_reached=False)
 
-    def request(kind, fn, *args):
-        nonlocal budget_limited
-        # Standalone collection retains its first-page probe. A shared run
-        # may already have exhausted its deadline during the audit.
-        check_deadline = shared_run or kind != "search" or calls["search"] > 0
-        delayed = calls[kind] > 0 or (kind == "detail" and bool(run.audited_ids))
-        expired = check_deadline and run.expired()
-        if delayed and not expired:
-            polite_sleep(NH_SEARCH_DELAY_SEC if kind == "search" else NH_DETAIL_DELAY_SEC)
-            expired = check_deadline and run.expired()
-        if expired:
+    def check_deadline():
+        nonlocal deadline_stage
+        if run.expired():
             counts["deadline_reached"] = True
-            budget_limited = True
+            deadline_stage = stage
             raise DeadlineReached()
+
+    def request(kind, fn, *args):
+        # Retain the standalone first-page probe. Shared runs always honor
+        # the deadline supplied by the caller.
+        check_time = shared_run or kind != "search" or calls["search"] > 0
+        delayed = calls[kind] > 0 or (kind == "detail" and bool(run.audited_ids))
+        if check_time:
+            check_deadline()
+        if delayed:
+            polite_sleep(NH_SEARCH_DELAY_SEC if kind == "search" else NH_DETAIL_DELAY_SEC)
+            if check_time:
+                check_deadline()
         calls[kind] += 1
         return fn(session, *args)
 
@@ -320,7 +356,8 @@ def collect(state: dict | None = None, *, run: DetailRun | None = None) -> tuple
             error(gid, exc)
             if next_row is None:
                 next_row = next((candidate for candidate in first
-                                 if str(candidate["id"]) != gid and str(candidate["id"]) not in seen), None)
+                                 if str(candidate["id"]) != gid and str(candidate["id"]) not in seen
+                                 and (latest_cap is None or int(candidate["id"]) <= latest_cap)), None)
             if (not confirmation and not confirmation_used and not halted and
                     not counts["detail_successes"] and next_row is not None and budget > 0):
                 confirmation_used = True
@@ -336,10 +373,37 @@ def collect(state: dict | None = None, *, run: DetailRun | None = None) -> tuple
             items.clear()
         if counts["detail_successes"]:
             new["detail_failures"] = dict(list(failures.items())[-50:])
+        latest_after = new.get("latest_id", 0)
+        if ok and latest_before:
+            resume_floor_after = resume_floor
+            if latest_after == latest_before and observed_latest:
+                observed_floor = min(observed_latest)
+                resume_floor_after = min(resume_floor, observed_floor) if resume_floor else observed_floor
+            elif (latest_window_start is not None and latest_window_start > 1 and latest_after > latest_before
+                  and (resume_floor is None or latest_after >= resume_floor)):
+                # The next window must meet the saved cursor even if arrivals
+                # push its boundary beyond the configured seek limit.
+                resume_floor_after = latest_after + 1
+            if resume_floor_after is not None and latest_after < resume_floor_after:
+                new["latest_resume_floor"] = resume_floor_after
+            # A later insertion can shift a deferred inversion behind the
+            # next run's boundary. Retain observations across that seam.
+            pending = sorted(gid for gid in pending_ids.union(observed_latest) if gid > latest_after)
+            if pending:
+                new["latest_pending_ids"] = pending
         result_state = new if ok else original
         status = {"status": "ok" if ok else "error", "discovered": len(discovered),
                   "accepted_raw": len(items), "message": " | ".join(errors[:3]),
-                  **counts, "partial": bool(errors) or budget_limited,
+                  **counts,
+                  "partial": bool(errors) or budget_limited or counts["deadline_reached"] or not latest_done,
+                  "search_calls": calls["search"], "detail_calls": calls["detail"],
+                  "deadline_stage": deadline_stage, "deadline_sec": run.deadline_sec,
+                  "latest_boundary_page": latest_boundary_page, "latest_window_start": latest_window_start,
+                  "latest_cap": latest_cap, "latest_gap_floor": latest_gap_floor,
+                  "latest_resume_floor": new.get("latest_resume_floor") if ok else stored_floor,
+                  "latest_pending_ids": new.get("latest_pending_ids") if ok else sorted(pending_ids) or None,
+                  "collect_remaining_before_restart_sec": run.remaining_before_restart,
+                  "collect_entry_remaining_sec": entry_remaining,
                   "latest_id_before": latest_before,
                   "latest_id_after": result_state.get("latest_id", 0),
                   "backfill_before_id_before": back_before,
@@ -349,38 +413,169 @@ def collect(state: dict | None = None, *, run: DetailRun | None = None) -> tuple
 
     with requests.Session() as session:
         try:
-            first = request("search", _search_page, 1)
+            first, num_pages = request("search", _search_page_with_num_pages, 1)
+            if not first and num_pages:
+                raise ValueError(f"empty search result within num_pages={num_pages}")
         except DeadlineReached:
             return finish()
         except Exception as exc:
             error("page 1", exc)
             return finish(False)
         initial = not latest_before
-        rows = list(first)
-        if not initial:
-            for page in range(2, NH_LATEST_PAGES + 1):
-                if not rows or any(int(row["id"]) <= latest_before for row in rows):
-                    break
-                try:
-                    rows.extend(request("search", _search_page, page))
-                except DeadlineReached:
+        rows = first
+        if initial:
+            latest_window_start = 1
+        else:
+            limit = max(1, NH_LATEST_PAGES) * (2 if resume_floor is not None else 1)
+            page = 1
+            probes = {1: first}
+            pages = dict(probes)
+            listing_emptied = False
+
+            def remember(batch):
+                for row in batch:
+                    gid = int(row["id"])
+                    if gid > latest_before:
+                        observed_latest.setdefault(gid, row)
+
+            remember(first)
+
+            def reaches_boundary(batch):
+                return not batch or any(int(row["id"]) <= latest_before for row in batch)
+
+            def load_latest_page(number):
+                nonlocal page, listing_emptied
+                page = number
+                batch, current_total = request("search", _search_page_with_num_pages, page)
+                if not batch:
+                    if page == 1 and first:
+                        raise ValueError("empty search result on page 1 recheck")
+                    total = current_total if current_total is not None else num_pages
+                    if total is not None and page <= total:
+                        raise ValueError(f"empty search result within num_pages={total}")
+                    previous = pages.get(page - 1)
+                    if total is None and previous and len(previous) == len(first):
+                        raise ValueError("empty search result after a full page")
+                    listing_emptied = num_pages == 1 and len(first) == 1 and current_total == 0
+                pages[page] = batch
+                remember(batch)
+                check_deadline()
+                return batch
+
+            def probe(number):
+                batch = load_latest_page(number)
+                probes[number] = batch
+                return reaches_boundary(batch)
+
+            try:
+                check_deadline()
+                if reaches_boundary(first):
+                    latest_boundary_page = 1
+                else:
+                    low, high = 1, min(2, limit)
+                    while low < high and not probe(high):
+                        low, high = high, min(high * 2, limit)
+                    if low < high:
+                        while high - low > 1:
+                            middle = (low + high) // 2
+                            if probe(middle):
+                                high = middle
+                            else:
+                                low = middle
+                        latest_boundary_page = high
+
+                counts["latest_gap"] = latest_boundary_page is None
+                window_end = latest_boundary_page or limit
+                window_size = max(2, NH_LATEST_WINDOW_PAGES)
+                if counts["latest_gap"]:
+                    # Keep the original gap floor even if arrivals shift the limit page.
+                    latest_gap_floor = min(int(row["id"]) for row in probes[limit])
+                    if resume_floor is not None and latest_gap_floor > resume_floor:
+                        resume_floor = None
+                latest_window_start = max(1, window_end - window_size + 1)
+                window_pages = list(range(latest_window_start, window_end + 1))
+                # Reuse probes if their request order already provides the forward pass.
+                reuse_probes = list(probes) == window_pages
+                stage = "latest_window"
+                for number in range(latest_window_start, limit + window_size + 1):
+                    batch = probes[number] if reuse_probes and number in probes else load_latest_page(number)
+                    if number < window_end:
+                        continue
+                    if latest_gap_floor is None:
+                        if reaches_boundary(batch):
+                            latest_boundary_page = number
+                            break
+                    elif not batch or any(int(row["id"]) <= latest_gap_floor for row in batch):
+                        break
+                else:
                     return finish()
-                except Exception as exc:
-                    error(f"page {page}", exc)
-                    # A missing older page prevents a contiguous latest advance.
-                    return finish()
-        counts["latest_gap"] = (not initial and
-                                not any(int(row["id"]) <= latest_before for row in rows))
-        latest = []
-        ids = set()
+
+                if latest_gap_floor is not None and batch:
+                    # An inversion can put an ID above the gap floor behind
+                    # the page that establishes it. Under M1 the floor's rank
+                    # can exceed the end of this page by pp-1. A higher ID
+                    # has a smaller rank and can sit at most 2*pp-3 rows back.
+                    # The maximum of this page bounds all IDs farther back.
+                    page_size = len(first)
+                    inversion_pages = max(0, (3 * page_size - 4) // page_size)
+                    # An insertion before a guard read can add one more page.
+                    guard_end = min(number + inversion_pages + 1,
+                                    limit + max(window_size, inversion_pages + 1))
+                    # Also check for a nearby normal boundary, which can be
+                    # just beyond the limit when arrivals preceded the probe.
+                    check_near_boundary = num_pages is not None and latest_gap_floor > latest_before + 1
+                    while batch and number < guard_end:
+                        upper = max(int(row["id"]) for row in batch)
+                        known = sum(latest_gap_floor <= gid <= upper for gid in observed_latest)
+                        if not check_near_boundary and known >= upper - latest_gap_floor + 1:
+                            break
+                        check_near_boundary = False
+                        number += 1
+                        batch = load_latest_page(number)
+
+                # The newer pages cannot contain IDs below the minimum of a
+                # full start page under M1 (rank displacement < one page).
+                # Leave that minimum for the next run so this page cannot
+                # become its boundary while the adjacent older page has work.
+                start = latest_window_start
+                # A two-page window otherwise can advance by fewer rows than
+                # arrive in every run and exceed the static catch-up bound.
+                min_progress = len(first) if window_size == 2 else 1
+                while start > 1:
+                    batch = pages[start]
+                    if batch and len(batch) >= len(first):
+                        cap = min(int(row["id"]) for row in batch) - 1
+                        if sum(gid <= cap for gid in observed_latest) >= min_progress:
+                            latest_cap = cap
+                            break
+                    start -= 1
+                    load_latest_page(start)
+                latest_window_start = start
+
+                # Deletion can move an unread row into a newer, already read
+                # page on the way out. The reverse pass covers those seams,
+                # including any extension and the final start page.
+                # A confirmed deletion of the sole row leaves no seam to check.
+                if not listing_emptied:
+                    for reverse_page in range(number - 1, start - 1, -1):
+                        load_latest_page(reverse_page)
+                rows = list(observed_latest.values())
+                rows.extend({"id": gid} for gid in pending_ids - observed_latest.keys())
+            except DeadlineReached:
+                return finish()
+            except Exception as exc:
+                error(f"page {page}", exc)
+                return finish(False)
+
+        latest = {}
         for row in rows:
-            if int(row["id"]) <= latest_before:
-                continue
-            if int(row["id"]) not in ids:
-                latest.append(row)
-                ids.add(int(row["id"]))
-        latest_done = True
-        ordered_latest = list(reversed(latest))
+            gid = int(row["id"])
+            if gid > latest_before and (latest_cap is None or gid <= latest_cap):
+                latest.setdefault(gid, row)
+        latest_done = latest_window_start == 1 and not counts["latest_gap"]
+        ordered_latest = (list(reversed(latest.values())) if initial
+                          else [latest[gid] for gid in sorted(latest)])
+        stage = "latest_process"
         for index, row in enumerate(ordered_latest):
             next_row = ordered_latest[index + 1] if index + 1 < len(ordered_latest) else None
             if not process(row, next_row):
@@ -388,6 +583,12 @@ def collect(state: dict | None = None, *, run: DetailRun | None = None) -> tuple
                 break
             new["latest_id"] = max(new.get("latest_id", 0), int(row["id"]))
             counts["latest_new"] += 1
+            if not initial and next_row is not None:
+                try:
+                    check_deadline()
+                except DeadlineReached:
+                    latest_done = False
+                    break
         if initial and first and counts["latest_new"]:
             new.update(backfill_before_id=int(first[-1]["id"]), backfill_page=2,
                        backfill_remaining=NH_INITIAL_BACKFILL_ITEMS,
@@ -397,6 +598,7 @@ def collect(state: dict | None = None, *, run: DetailRun | None = None) -> tuple
             new["backfill_complete"] = True
         if (latest_done and remaining > 0 and budget > 0 and not halted
                 and "backfill_before_id" in new):
+            stage = "backfill"
             boundary = int(new["backfill_before_id"])
             page = max(1, int(new.get("backfill_page") or 2))
             newer_pages = {1} if initial else set()

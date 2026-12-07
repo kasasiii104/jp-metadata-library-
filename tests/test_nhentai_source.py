@@ -34,17 +34,18 @@ class NhentaiTests(unittest.TestCase):
         defaults = dict(NH_LATEST_PAGES=3, NH_MAX_DETAILS_PER_RUN=45,
                         NH_INITIAL_BACKFILL_ITEMS=0, NH_BACKFILL_SEEK_PAGES=6)
         defaults.update(settings)
-        def search(session, page):
+        def search(session, url):
+            page = int(url.rsplit("=", 1)[-1])
             value = pages.get(page, [])
             if isinstance(value, Exception):
                 raise value
-            return value
+            return {"result": value}
         def fetch(session, gid):
             value = (details or {}).get(int(gid), detail(gid))
             if isinstance(value, Exception):
                 raise value
             return value
-        with patch.multiple(nh, **defaults), patch.object(nh, '_search_page', side_effect=search) as search_mock, \
+        with patch.multiple(nh, **defaults), patch.object(nh, '_get_json', side_effect=search) as search_mock, \
              patch.object(nh, '_detail', side_effect=fetch) as detail_mock, patch.object(nh, 'polite_sleep'), patch.object(nh.time, 'monotonic', return_value=0):
             result = nh.collect(state)
         self.assertEqual(state, original)
@@ -52,12 +53,23 @@ class NhentaiTests(unittest.TestCase):
         return result, search_mock, detail_mock
 
     def test_deadline_contiguous_and_scan(self):
-        for ticks, pages, expected in [([0, 0, 421], {1: rows(12,11,10)}, 11),
-                                        ([0, 421], {1: rows(12,11)}, 10),
-                                        ([0, 421], {1: rows(11,10)}, 10)]:
-            with patch.object(nh.time, 'monotonic', side_effect=ticks), \
-                 patch.object(nh, '_search_page', side_effect=lambda session,p: pages[p]) as search, \
-                 patch.object(nh, '_detail', side_effect=lambda session,g: detail(g)) as fetch, \
+        for first, expected in [(rows(12,11,10), 11), (rows(12,11), 10), (rows(11,10), 10)]:
+            clock = 0
+
+            def search_page(session, page):
+                nonlocal clock
+                if expected == 10:
+                    clock = nh.NH_COLLECT_DEADLINE_SEC
+                return first, None
+
+            def fetch_detail(session, gid):
+                nonlocal clock
+                clock = nh.NH_COLLECT_DEADLINE_SEC
+                return detail(gid)
+
+            with patch.object(nh.time, 'monotonic', side_effect=lambda: clock), \
+                 patch.object(nh, '_search_page_with_num_pages', side_effect=search_page) as search, \
+                 patch.object(nh, '_detail', side_effect=fetch_detail) as fetch, \
                  patch.object(nh, 'polite_sleep') as sleep:
                 items, state, status = nh.collect({'latest_id':10})
             self.assertEqual(state['latest_id'], expected)
@@ -105,11 +117,12 @@ class NhentaiTests(unittest.TestCase):
         base = dict(latest_id=20, backfill_before_id=10, backfill_page=2, backfill_remaining=3)
         for shifted in (True, False):
             pages = [rows(20), rows(10,9), rows(7,6), rows(9,8) if shifted else rows(10,9), rows(7,6)]
-            with patch.object(nh, '_search_page', side_effect=pages) as search, \
+            with patch.object(nh, '_get_json', side_effect=[{'result': batch} for batch in pages]) as search, \
                  patch.object(nh, '_detail', side_effect=lambda session,g: detail(g)) as fetch, \
                  patch.object(nh, 'polite_sleep'), patch.object(nh.time, 'monotonic', return_value=0):
                 _,state,_ = nh.collect({**base, "backfill_remaining": 2 if shifted else 3})
-            self.assertEqual([c.args[1] for c in search.call_args_list], [1,2,3,2] if shifted else [1,2,3,2,3])
+            self.assertEqual([int(c.args[1].rsplit("=", 1)[-1]) for c in search.call_args_list],
+                             [1,2,3,2] if shifted else [1,2,3,2,3])
             self.assertEqual([c.args[1] for c in fetch.call_args_list], ['9','8'] if shifted else ['9','7','6'])
             self.assertEqual(state['backfill_remaining'], 0)
 
@@ -259,12 +272,14 @@ class NhentaiTests(unittest.TestCase):
         for pages, expected in scenarios:
             with self.subTest(pages=pages):
                 (items,state,status), search, _ = self.run_collect({1:rows(20),**pages},base)
-                self.assertEqual([c.args[1] for c in search.call_args_list],[1]+expected)
+                self.assertEqual([c.args[1] for c in search.call_args_list],
+                                 [nh.SEARCH_URL.format(page=page) for page in [1] + expected])
                 self.assertEqual(state['backfill_before_id'],8)
                 self.assertEqual(state['backfill_remaining'],0)
                 self.assertTrue(state['backfill_complete'])
         (_,state,_), search, calls = self.run_collect({1:rows(20),3:[],2:rows(10,9,8)},base)
-        self.assertEqual([c.args[1] for c in search.call_args_list], [1,3,2])
+        self.assertEqual([c.args[1] for c in search.call_args_list],
+                         [nh.SEARCH_URL.format(page=page) for page in (1, 3, 2)])
         self.assertEqual([c.args[1] for c in calls.call_args_list], ['9','8'])
         self.assertTrue(state['backfill_complete'])
 
@@ -291,13 +306,14 @@ class NhentaiTests(unittest.TestCase):
         self.assertEqual(calls.call_count,1)
 
     def test_sleep_and_deduplication(self):
-        with patch.object(nh, '_search_page', side_effect=[rows(12,11),rows(11,10)]), \
+        searches = [(rows(12,11), None), (rows(11,10), None), (rows(12,11), None)]
+        with patch.object(nh, '_search_page_with_num_pages', side_effect=searches), \
              patch.object(nh, '_detail', side_effect=lambda session,gid:detail(gid)), \
              patch.object(nh,'polite_sleep') as sleep:
             items, _, _ = nh.collect({'latest_id':10})
         self.assertEqual(len(items),2)
         self.assertEqual([c.args[0] for c in sleep.call_args_list],
-                         [nh.NH_SEARCH_DELAY_SEC,nh.NH_DETAIL_DELAY_SEC])
+                         [nh.NH_SEARCH_DELAY_SEC,nh.NH_SEARCH_DELAY_SEC,nh.NH_DETAIL_DELAY_SEC])
 
     def test_latest_gap_and_second_page_boundary(self):
         for pages, gap, expected in [
@@ -309,7 +325,7 @@ class NhentaiTests(unittest.TestCase):
                     pages, {'latest_id': 10}, NH_LATEST_PAGES=3)
                 self.assertEqual(status['latest_gap'], gap)
                 self.assertEqual([int(i['source_id']) for i in items], expected)
-                self.assertEqual(search.call_count, 3 if gap else 2)
+                self.assertEqual(search.call_count, 5 if gap else 3)
                 self.assertEqual(state['latest_id'], expected[-1])
 
     def test_policy_denial_keeps_latest_cursor_across_four_runs(self):
@@ -332,9 +348,9 @@ class NhentaiTests(unittest.TestCase):
     def test_policy_denial_rolls_back_cursor_with_out_of_order_results(self):
         (items, state, status), _, calls = self.run_collect(
             {1: rows(101, 102, 100)}, {"latest_id": 100},
-            {101: URLPolicyError("DNS denied")},
+            {102: URLPolicyError("DNS denied")},
         )
-        self.assertEqual([call.args[1] for call in calls.call_args_list], ["102", "101"])
+        self.assertEqual([call.args[1] for call in calls.call_args_list], ["101", "102"])
         self.assertEqual(items, [])
         self.assertEqual(state, {"latest_id": 100})
         self.assertEqual(status["status"], "error")
@@ -400,7 +416,7 @@ class NhentaiTests(unittest.TestCase):
         (_, state, status), search, _ = self.run_collect(
             {1: rows(10, 9), 2: rows(8, 7), 3: rows(6)},
             NH_INITIAL_BACKFILL_ITEMS=3)
-        self.assertEqual([c.args[1] for c in search.call_args_list], [1, 2, 3, 2, 3])
+        self.assertEqual([int(c.args[1].rsplit("=", 1)[-1]) for c in search.call_args_list], [1, 2, 3, 2, 3])
         self.assertFalse(status['latest_gap'])
         self.assertEqual(state['backfill_before_id'], 6)
 

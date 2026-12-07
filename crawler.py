@@ -6,6 +6,7 @@ import re
 import sys
 import unicodedata
 from datetime import datetime, timezone, timedelta
+from time import monotonic
 from typing import Any
 
 from config import (
@@ -1007,10 +1008,15 @@ def main(*, audit_only: bool = False) -> int:
     if not isinstance(previous_nh_audit, dict):
         previous_nh_audit = {}
     nh_run = None if audit_only else nhentai.DetailRun()
-    nh_existing_audit = ({"skipped": "hitomi-filter-audit-only",
-                          "last_attempted_id": previous_nh_audit.get("last_attempted_id", "")}
-                         if audit_only else audit_existing_nhentai(
-                             existing_items, records, previous_nh_audit, stamp, nh_run))
+    nh_audit_seconds = None
+    if audit_only:
+        nh_existing_audit = {"skipped": "hitomi-filter-audit-only",
+                             "last_attempted_id": previous_nh_audit.get("last_attempted_id", "")}
+    else:
+        nh_audit_started = monotonic()
+        nh_existing_audit = audit_existing_nhentai(
+            existing_items, records, previous_nh_audit, stamp, nh_run)
+        nh_audit_seconds = monotonic() - nh_audit_started
 
     current_items = {item["uid"]: item for item in existing_items}
     for uid, rec in list(records.items()):
@@ -1058,9 +1064,11 @@ def main(*, audit_only: bool = False) -> int:
         retained_items.append(item)
     existing = {x["uid"]: x for x in retained_items}
 
+    hitomi_audit_started = monotonic()
     hitomi_audit = audit_existing_hitomi(existing, filter_store, stamp,
                                         (state.get("hitomi") or {}).get("resource_base", ""),
                                         restored_h3_uids, shotacon_backups)
+    hitomi_audit_seconds = monotonic() - hitomi_audit_started
     status_store.pop("updated_at", None)
 
     for retired in RETIRED_SOURCES:
@@ -1080,7 +1088,9 @@ def main(*, audit_only: bool = False) -> int:
                     "status": "error", "message": "Existing tag audit stopped on access denial",
                 }
             elif name == "nhentai" and collector is nhentai.collect:
-                raw_items, new_state, result = collector(copy.deepcopy(src_state), run=nh_run)
+                collect_state = copy.deepcopy(src_state)
+                nh_run.restart()
+                raw_items, new_state, result = collector(collect_state, run=nh_run)
             else:
                 raw_items, new_state, result = collector(copy.deepcopy(src_state))
         except Exception as e:
@@ -1168,6 +1178,24 @@ def main(*, audit_only: bool = False) -> int:
 
         total_accepted += accepted
         previous = status_store.get(name) if isinstance(status_store.get(name), dict) else {}
+        if name == "nhentai":
+            latest_id = src_state.get("latest_id", 0)
+            backfill_before_id = src_state.get("backfill_before_id")
+            result = {
+                "discovered": 0, "accepted_raw": 0, "latest_new": 0, "backfill_processed": 0,
+                "skipped_non_japanese": 0, "detail_errors": 0, "detail_successes": 0, "skipped_failed": 0,
+                "rate_limited": False, "latest_gap": False, "deadline_reached": False, "partial": False,
+                "latest_id_before": latest_id, "latest_id_after": latest_id,
+                "backfill_before_id_before": backfill_before_id, "backfill_before_id_after": backfill_before_id,
+                "backfill_remaining": src_state.get("backfill_remaining", 0),
+                "search_calls": 0, "detail_calls": 0, "deadline_stage": None,
+                "latest_boundary_page": None, "latest_window_start": None,
+                "latest_cap": None, "latest_gap_floor": None, "latest_resume_floor": None,
+                "latest_pending_ids": None,
+                "collect_remaining_before_restart_sec": None, "collect_entry_remaining_sec": None,
+                "deadline_sec": nhentai.NH_COLLECT_DEADLINE_SEC,
+                **result,
+            }
         status_store[name] = {
             **previous,
             **result,
@@ -1190,7 +1218,11 @@ def main(*, audit_only: bool = False) -> int:
         print("All sources failed; catalog and crawl state will not be saved.", file=sys.stderr)
         return 1
 
-    status_store.setdefault("nhentai", {})["existing_tag_audit"] = nh_existing_audit
+    status_store.setdefault("nhentai", {}).update(
+        existing_tag_audit=nh_existing_audit,
+        timing={"nhentai_existing_audit_sec": nh_audit_seconds,
+                "hitomi_existing_audit_sec": hitomi_audit_seconds},
+    )
     status_store.setdefault("3hentai", {})["id_migration"] = id_migration
     if isinstance(status_store.get("3hentai"), dict):
         status_store["3hentai"].update(h3_existing_audit)
