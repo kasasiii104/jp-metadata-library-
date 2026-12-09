@@ -85,7 +85,7 @@ class NhentaiAuditTests(unittest.TestCase):
                       "search_calls", "detail_calls")
         flag_keys = ("rate_limited", "latest_gap", "deadline_reached", "partial")
         unset_keys = ("deadline_stage", "latest_boundary_page", "latest_window_start",
-                      "latest_cap", "latest_gap_floor", "latest_resume_floor", "latest_pending_ids",
+                      "latest_cap", "latest_gap_floor", "latest_resume_floor", "latest_pending_ids", "latest_gap_anchor",
                       "collect_remaining_before_restart_sec", "collect_entry_remaining_sec")
         last_success = "2026-12-04T00:00:00+00:00"
         c.save_json(c.STATUS_FILE, {"nhentai": {

@@ -265,10 +265,29 @@ def collect(state: dict | None = None, *, run: DetailRun | None = None) -> tuple
     if type(resume_floor) is not int or resume_floor <= latest_before:
         resume_floor = None
     stored_floor = resume_floor
+    anchor = new.pop("latest_gap_anchor", None)
+    tail_bounds = anchor.get("tail_bounds") if isinstance(anchor, dict) else None
+    if (not latest_before or not isinstance(anchor, dict)
+            or set(anchor) - {"next_id", "pages_from_end", "tail_bounds"}
+            or ("tail_bounds" in anchor and
+                ("pages_from_end" in anchor or not isinstance(tail_bounds, list) or len(tail_bounds) != 2
+                 or any(type(n) is not int for n in tail_bounds) or not 0 <= tail_bounds[0] <= tail_bounds[1]))
+            or type(anchor.get("next_id")) is not int or anchor["next_id"] != latest_before + 1
+            or ("pages_from_end" in anchor and
+                (type(anchor["pages_from_end"]) is not int or anchor["pages_from_end"] < 0))):
+        anchor = None
+        tail_bounds = None
+    stored_anchor = anchor
+    remaining_tail_bounds = None
+    locations = {}
     raw_pending = new.pop("latest_pending_ids", None)
     pending_ids = set()
     if latest_before and isinstance(raw_pending, list):
         pending_ids = {gid for gid in raw_pending if type(gid) is int and gid > latest_before}
+    # Older checkpoints stored the obligation and deferred IDs without a
+    # page hint. Re-establish their boundary before taking another gap.
+    if anchor is None and resume_floor is not None and pending_ids:
+        anchor = {"next_id": latest_before + 1}
     observed_latest = {}
     back_before = new.get("backfill_before_id")
     latest_boundary_page = latest_window_start = None
@@ -379,18 +398,44 @@ def collect(state: dict | None = None, *, run: DetailRun | None = None) -> tuple
             if latest_after == latest_before and observed_latest:
                 observed_floor = min(observed_latest)
                 resume_floor_after = min(resume_floor, observed_floor) if resume_floor else observed_floor
-            elif (latest_window_start is not None and latest_window_start > 1 and latest_after > latest_before
-                  and (resume_floor is None or latest_after >= resume_floor)):
+            elif (latest_after > latest_before and (resume_floor is None or latest_after >= resume_floor)
+                  and (remaining_tail_bounds is not None or
+                       (latest_window_start is not None and latest_window_start > 1))):
                 # The next window must meet the saved cursor even if arrivals
                 # push its boundary beyond the configured seek limit.
                 resume_floor_after = latest_after + 1
             if resume_floor_after is not None and latest_after < resume_floor_after:
                 new["latest_resume_floor"] = resume_floor_after
-            # A later insertion can shift a deferred inversion behind the
-            # next run's boundary. Retain observations across that seam.
             pending = sorted(gid for gid in pending_ids.union(observed_latest) if gid > latest_after)
             if pending:
                 new["latest_pending_ids"] = pending
+            if (anchor is not None or (counts["latest_gap"] and latest_after > latest_before)
+                    or ("latest_resume_floor" in new and pending
+                        and (latest_after in locations or latest_boundary_page is not None))):
+                # Keep the obligation across full catch-up. A page's distance
+                # from the tail survives arbitrarily many head insertions
+                # (up to rounding). The ID binds this hint to its cursor.
+                saved_anchor = {"next_id": latest_after + 1}
+                if latest_after in locations:
+                    saved_anchor["pages_from_end"] = locations[latest_after]
+                elif remaining_tail_bounds is not None:
+                    # Only a contiguous prefix can advance during migration.
+                    # Moving past k integer IDs moves the sorted boundary by
+                    # at most k rows towards the head.
+                    extra_pages = (latest_after - latest_before + len(first) - 1) // len(first)
+                    near, far = remaining_tail_bounds
+                    saved_anchor["tail_bounds"] = [near, far + extra_pages]
+                elif latest_after > latest_before and num_pages:
+                    # A deferred row may already be deleted (detail 404).
+                    # Anchor on its nearest observed newer neighbour, or P1
+                    # when the cursor is above everything in the response.
+                    neighbour = min((gid for gid in locations if gid > latest_after), default=None)
+                    saved_anchor["pages_from_end"] = locations.get(neighbour, num_pages - 1)
+                elif latest_after == latest_before and latest_boundary_page and num_pages:
+                    saved_anchor["pages_from_end"] = max(0, num_pages - latest_boundary_page)
+                elif latest_after == latest_before and anchor is not None:
+                    saved_anchor = anchor
+                new["latest_gap_anchor"] = saved_anchor
         result_state = new if ok else original
         status = {"status": "ok" if ok else "error", "discovered": len(discovered),
                   "accepted_raw": len(items), "message": " | ".join(errors[:3]),
@@ -401,6 +446,7 @@ def collect(state: dict | None = None, *, run: DetailRun | None = None) -> tuple
                   "latest_boundary_page": latest_boundary_page, "latest_window_start": latest_window_start,
                   "latest_cap": latest_cap, "latest_gap_floor": latest_gap_floor,
                   "latest_resume_floor": new.get("latest_resume_floor") if ok else stored_floor,
+                  "latest_gap_anchor": new.get("latest_gap_anchor") if ok else stored_anchor,
                   "latest_pending_ids": new.get("latest_pending_ids") if ok else sorted(pending_ids) or None,
                   "collect_remaining_before_restart_sec": run.remaining_before_restart,
                   "collect_entry_remaining_sec": entry_remaining,
@@ -430,21 +476,22 @@ def collect(state: dict | None = None, *, run: DetailRun | None = None) -> tuple
             page = 1
             probes = {1: first}
             pages = dict(probes)
-            listing_emptied = False
 
-            def remember(batch):
+            def remember(batch, number, total):
                 for row in batch:
                     gid = int(row["id"])
+                    if total is not None and gid >= latest_before:
+                        locations[gid] = max(0, total - number)
                     if gid > latest_before:
                         observed_latest.setdefault(gid, row)
 
-            remember(first)
+            remember(first, 1, num_pages)
 
             def reaches_boundary(batch):
                 return not batch or any(int(row["id"]) <= latest_before for row in batch)
 
-            def load_latest_page(number):
-                nonlocal page, listing_emptied
+            def load_latest_page(number, *, guard=False):
+                nonlocal page
                 page = number
                 batch, current_total = request("search", _search_page_with_num_pages, page)
                 if not batch:
@@ -455,10 +502,13 @@ def collect(state: dict | None = None, *, run: DetailRun | None = None) -> tuple
                         raise ValueError(f"empty search result within num_pages={total}")
                     previous = pages.get(page - 1)
                     if total is None and previous and len(previous) == len(first):
-                        raise ValueError("empty search result after a full page")
-                    listing_emptied = num_pages == 1 and len(first) == 1 and current_total == 0
+                        # A legacy listing can end on a full page. After
+                        # seeing the cursor's successor, an optional guard
+                        # read may be the first empty page beyond that end.
+                        if not (guard and latest_before + 1 in observed_latest):
+                            raise ValueError("empty search result after a full page")
                 pages[page] = batch
-                remember(batch)
+                remember(batch, page, current_total)
                 check_deadline()
                 return batch
 
@@ -467,14 +517,108 @@ def collect(state: dict | None = None, *, run: DetailRun | None = None) -> tuple
                 probes[number] = batch
                 return reaches_boundary(batch)
 
+            def resume_boundary():
+                nonlocal remaining_tail_bounds
+                max_probes = 18
+                # P2 retains the fast shallow path. M4 supplies the far end.
+                if probe(2):
+                    return 2
+                low, high = 2, max(3, num_pages + 1)
+                # At most L+1 distinct nonnegative IDs can be <= L.
+                # Allow for rounding, M1 displacement and an event at the seam.
+                suffix_start = num_pages - (latest_before + 1) // len(first) - 3
+                tail = anchor.get("pages_from_end")
+                if tail is not None:
+                    # Start on the newer side so a previous gap's skipped rows
+                    # don't become observations. A head insertion changes the
+                    # rounded tail distance by at most one page. M1 and one
+                    # in-run event leave the cursor in this local neighbourhood.
+                    predicted = num_pages - tail
+                    for number in range(max(3, predicted - 3), min(high, predicted + 5) + 1):
+                        if probe(number):
+                            high = number
+                            # The first guess can itself be the boundary.
+                            for newer in range(high - 1, max(low, high - 6), -1):
+                                if not probe(newer):
+                                    low = newer
+                                    break
+                                high = newer
+                            break
+                        low = number
+                elif tail_bounds is None and suffix_start < limit:
+                    # Try the old shallow seek before probing a distant tail.
+                    while low < min(limit, high) and calls["search"] < max_probes:
+                        number = min(2 * low, limit, high)
+                        if probe(number):
+                            high = number
+                            break
+                        low = number
+
+                low = max(low, suffix_start)
+                if tail_bounds is not None:
+                    newer = max(low, num_pages - tail_bounds[1] - 4)
+                    older = min(high, num_pages - tail_bounds[0] + 4)
+                    # Verify migrated endpoints before trusting a saved interval.
+                    if newer < older:
+                        if newer > low and not probe(newer):
+                            low = newer
+                        if older < high and probe(older):
+                            high = older
+
+                while high - low > 1:
+                    # A deep steady window commits at most (W-2)*pp details
+                    # (50 at the defaults). Its unused detail time buys more
+                    # bisections. Even an unfinished seek can do 90 details
+                    # after 35 searches in 505.8 seconds.
+                    if resume_floor is not None and low > 2 * max(2, NH_LATEST_WINDOW_PAGES):
+                        max_probes = 35
+                    # Leave room for both window passes and 90 details under
+                    # the default clock. A legacy interval of arbitrary width
+                    # may need another run. Store both ends relative to the
+                    # tail so another head arrival doesn't restart the search.
+                    if calls["search"] >= max_probes:
+                        remaining_tail_bounds = [max(0, num_pages - high), max(0, num_pages - low)]
+                        return None
+                    middle = (low + high) // 2
+                    if probe(middle):
+                        high = middle
+                    else:
+                        low = middle
+                return high
+
             try:
                 check_deadline()
                 if reaches_boundary(first):
                     latest_boundary_page = 1
+                elif anchor is not None and num_pages is not None:
+                    latest_boundary_page = resume_boundary()
+                    if latest_boundary_page is None:
+                        # These outstanding IDs are already search observations.
+                        # Deliver them while localizing an old checkpoint, but
+                        # never commit across even one unverified integer ID.
+                        stage = "latest_process"
+                        for gid in sorted(pending_ids.union(observed_latest)):
+                            if not process(observed_latest.get(gid, {"id": gid})):
+                                break
+                            if gid == new["latest_id"] + 1:
+                                new["latest_id"] = gid
+                                counts["latest_new"] += 1
+                        return finish()
+                    limit = num_pages + 1
                 else:
                     low, high = 1, min(2, limit)
+                    if anchor is not None:
+                        limit = max(2, limit)
+                        high = 2
                     while low < high and not probe(high):
                         low, high = high, min(high * 2, limit)
+                    if anchor is not None and low == high:
+                        # Legacy checkpoints have no page hint. Search
+                        # beyond the old limit until the cursor is bracketed.
+                        high = 2 * low
+                        while not probe(high):
+                            low, high = high, high * 2
+                        limit = high
                     if low < high:
                         while high - low > 1:
                             middle = (low + high) // 2
@@ -489,7 +633,7 @@ def collect(state: dict | None = None, *, run: DetailRun | None = None) -> tuple
                 window_size = max(2, NH_LATEST_WINDOW_PAGES)
                 if counts["latest_gap"]:
                     # Keep the original gap floor even if arrivals shift the limit page.
-                    latest_gap_floor = min(int(row["id"]) for row in probes[limit])
+                    latest_gap_floor = min(observed_latest)
                     if resume_floor is not None and latest_gap_floor > resume_floor:
                         resume_floor = None
                 latest_window_start = max(1, window_end - window_size + 1)
@@ -511,27 +655,15 @@ def collect(state: dict | None = None, *, run: DetailRun | None = None) -> tuple
                     return finish()
 
                 if latest_gap_floor is not None and batch:
-                    # An inversion can put an ID above the gap floor behind
-                    # the page that establishes it. Under M1 the floor's rank
-                    # can exceed the end of this page by pp-1. A higher ID
-                    # has a smaller rank and can sit at most 2*pp-3 rows back.
-                    # The maximum of this page bounds all IDs farther back.
+                    # Rank displacement under M1 can put a higher ID up to
+                    # 2*pp-3 rows behind the floor row. Allow another page
+                    # for one head insertion while reading that interval.
                     page_size = len(first)
-                    inversion_pages = max(0, (3 * page_size - 4) // page_size)
-                    # An insertion before a guard read can add one more page.
-                    guard_end = min(number + inversion_pages + 1,
-                                    limit + max(window_size, inversion_pages + 1))
-                    # Also check for a nearby normal boundary, which can be
-                    # just beyond the limit when arrivals preceded the probe.
-                    check_near_boundary = num_pages is not None and latest_gap_floor > latest_before + 1
-                    while batch and number < guard_end:
-                        upper = max(int(row["id"]) for row in batch)
-                        known = sum(latest_gap_floor <= gid <= upper for gid in observed_latest)
-                        if not check_near_boundary and known >= upper - latest_gap_floor + 1:
-                            break
-                        check_near_boundary = False
+                    guard_pages = max(0, (3 * page_size - 4) // page_size) + 1
+                    guard_end = min(number + guard_pages, limit + max(window_size, guard_pages))
+                    while number < guard_end and not reaches_boundary(batch):
                         number += 1
-                        batch = load_latest_page(number)
+                        batch = load_latest_page(number, guard=True)
 
                 # The newer pages cannot contain IDs below the minimum of a
                 # full start page under M1 (rank displacement < one page).
@@ -540,7 +672,13 @@ def collect(state: dict | None = None, *, run: DetailRun | None = None) -> tuple
                 start = latest_window_start
                 # A two-page window otherwise can advance by fewer rows than
                 # arrive in every run and exceed the static catch-up bound.
-                min_progress = len(first) if window_size == 2 else 1
+                min_progress = 2 * len(first) if window_size == 2 and len(first) > 1 else 1
+                # On successive windows a variable number of confirmed rows
+                # per page can compound a one-row shift over many runs. Take
+                # a fixed number of oldest rows while a newer window remains.
+                steady_window = not counts["latest_gap"] and resume_floor is not None and len(first) > 1
+                if steady_window:
+                    min_progress = max(2, window_size - 2) * len(first)
                 while start > 1:
                     batch = pages[start]
                     if batch and len(batch) >= len(first):
@@ -555,10 +693,14 @@ def collect(state: dict | None = None, *, run: DetailRun | None = None) -> tuple
                 # Deletion can move an unread row into a newer, already read
                 # page on the way out. The reverse pass covers those seams,
                 # including any extension and the final start page.
-                # A confirmed deletion of the sole row leaves no seam to check.
-                if not listing_emptied:
+                # A singleton followed by its end page has no seam to recheck.
+                if not (num_pages == 1 and len(first) == 1 and number == 2 and not pages[2]):
                     for reverse_page in range(number - 1, start - 1, -1):
                         load_latest_page(reverse_page)
+                if steady_window and latest_cap is not None:
+                    eligible = sorted(gid for gid in pending_ids.union(observed_latest) if gid <= latest_cap)
+                    if len(eligible) > min_progress:
+                        latest_cap = eligible[min_progress - 1]
                 rows = list(observed_latest.values())
                 rows.extend({"id": gid} for gid in pending_ids - observed_latest.keys())
             except DeadlineReached:

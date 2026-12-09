@@ -325,7 +325,7 @@ class NhentaiTests(unittest.TestCase):
                     pages, {'latest_id': 10}, NH_LATEST_PAGES=3)
                 self.assertEqual(status['latest_gap'], gap)
                 self.assertEqual([int(i['source_id']) for i in items], expected)
-                self.assertEqual(search.call_count, 5 if gap else 3)
+                self.assertEqual(search.call_count, 7 if gap else 3)
                 self.assertEqual(state['latest_id'], expected[-1])
 
     def test_policy_denial_keeps_latest_cursor_across_four_runs(self):

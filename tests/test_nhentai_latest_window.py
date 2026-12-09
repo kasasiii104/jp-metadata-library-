@@ -123,8 +123,8 @@ class NhentaiLatestWindowTests(unittest.TestCase):
         with patch.multiple(nh, NH_LATEST_PAGES=50, NH_MAX_DETAILS_PER_RUN=120):
             _, state, status = nh.collect(original)
 
-            self.assertEqual(self.search_pages, [1, 2, 4, 8, 16, 32, 50, 47, 48, 49, 50, 49, 48, 47])
-            self.assertEqual(status["search_calls"], 14)
+            self.assertEqual(self.search_pages, [1, 2, 4, 8, 16, 32, 50, 47, 48, 49, 50, 51, 50, 49, 48, 47])
+            self.assertEqual(status["search_calls"], 16)
             self.assertEqual(status["status"], "ok")
             self.assertTrue(status["latest_gap"])
             self.assertEqual(status["latest_gap_floor"], 311)
@@ -133,7 +133,7 @@ class NhentaiLatestWindowTests(unittest.TestCase):
             self.assertEqual(status["backfill_processed"], 0)
             self.assertEqual(state["backfill_remaining"], 2)
             self.assertEqual(state["latest_id"], 385)
-            self.assertEqual(self.detail_ids, list(range(311, 386)))
+            self.assertEqual(self.detail_ids, list(range(301, 386)))
 
             self.detail_ids.clear()
             _, resumed, status = nh.collect(state)
@@ -147,7 +147,7 @@ class NhentaiLatestWindowTests(unittest.TestCase):
         with patch.object(nh, "NH_LATEST_PAGES", 1):
             _, state, status = nh.collect(original)
 
-        self.assertEqual(self.search_pages, [1])
+        self.assertEqual(self.search_pages, [1, 2, 1])
         self.assertEqual(state["latest_id"], 200)
         self.assertTrue(status["latest_gap"])
         self.assertTrue(status["partial"])
@@ -166,14 +166,21 @@ class NhentaiLatestWindowTests(unittest.TestCase):
         self.assertTrue(status["latest_gap"])
         self.assertFalse(status["deadline_reached"])
         self.assertEqual(status["deadline_sec"], 600)
-        self.assertEqual(status["search_calls"], 17)
-        self.assertEqual(self.search_pages[-7:], [397, 398, 399, 400, 399, 398, 397])
+        self.assertEqual(status["search_calls"], 23)
+        self.assertEqual(self.search_pages[-13:], [*range(397, 404), *range(402, 396, -1)])
         self.assertEqual(status["latest_gap_floor"], 501)
         self.assertEqual(status["latest_cap"], 575)
-        self.assertEqual(status["detail_calls"], 75)
-        self.assertEqual(self.detail_ids, list(range(501, 576)))
-        self.assertEqual(state["latest_id"], 575)
+        self.assertEqual(status["detail_calls"], 90)
+        self.assertEqual(self.detail_ids, list(range(426, 516)))
+        self.assertEqual(state["latest_id"], 515)
         self.assertLess(self.clock, 600)
+
+        # The extra guard rows use part of the first run's detail budget.
+        # Check the rest of the original window as its cursor is crossed.
+        for _ in range(2):
+            _, state, _ = nh.collect(state)
+        self.assertGreaterEqual(state["latest_id"], 575)
+        self.assertEqual(self.detail_ids, list(range(426, state["latest_id"] + 1)))
 
     def test_one_page_window_setting_still_advances_before_the_boundary(self):
         with patch.object(nh, "NH_LATEST_WINDOW_PAGES", 1):
@@ -195,7 +202,7 @@ class NhentaiLatestWindowTests(unittest.TestCase):
             ):
                 self.detail_ids.clear()
                 state = {"latest_id": cursor}
-                first_id = 8 if cursor == 6 else cursor + 1
+                first_id = cursor + 1
 
                 _, state, status = nh.collect(state)
                 self.assertEqual(status["latest_window_start"], 2)
@@ -214,6 +221,21 @@ class NhentaiLatestWindowTests(unittest.TestCase):
 
     def test_confirmation_does_not_fetch_above_window_cap(self):
         def search(session, page):
+            return self.search_ids(range(19, 13, -1), page, per_page=2)
+
+        original = {"latest_id": 15}
+        with self.mock_search(search, num_pages=3), patch.object(
+            nh, "NH_LATEST_WINDOW_PAGES", 2,
+        ), patch.object(nh, "_detail", side_effect=nh.HTTPError(500)) as detail:
+            _, state, status = nh.collect(original)
+
+        self.assertEqual([call.args[1] for call in detail.call_args_list], ["16", "17"])
+        self.assertIsNone(status["latest_cap"])
+        self.assertEqual(status["status"], "error")
+        self.assertEqual(state, original)
+
+    def test_confirmation_single_row_pages(self):
+        def search(session, page):
             return self.search_ids(range(19, 13, -1), page, per_page=1)
 
         original = {"latest_id": 15}
@@ -222,6 +244,7 @@ class NhentaiLatestWindowTests(unittest.TestCase):
         ), patch.object(nh, "_detail", side_effect=nh.HTTPError(500)) as detail:
             _, state, status = nh.collect(original)
 
+        self.assertEqual(status["status"], "error")
         detail.assert_called_once()
         self.assertEqual(detail.call_args.args[1], "16")
         self.assertEqual(status["latest_cap"], 16)
@@ -234,12 +257,12 @@ class NhentaiLatestWindowTests(unittest.TestCase):
         with self.mock_search(search, num_pages=4), patch.object(nh, "NH_LATEST_WINDOW_PAGES", 2):
             _, state, status = nh.collect({"latest_id": 1})
 
-            self.assertEqual(self.search_pages, [1, 2, 4, 8, 6, 5, 4, 5, 3, 2, 4, 3, 2])
+            self.assertEqual(self.search_pages, [1, 2, 4, 8, 6, 5, 4, 5, 3, 2, 1, 4, 3, 2, 1])
             self.assertEqual(status["latest_boundary_page"], 5)
-            self.assertEqual(status["latest_window_start"], 2)
-            self.assertEqual(status["latest_cap"], 4)
-            self.assertEqual(state["latest_id"], 4)
-            self.assertEqual(self.detail_ids, [2, 3, 4])
+            self.assertEqual(status["latest_window_start"], 1)
+            self.assertIsNone(status["latest_cap"])
+            self.assertEqual(state["latest_id"], 8)
+            self.assertEqual(self.detail_ids, list(range(2, 9)))
 
             for _ in range(3):
                 _, state, _ = nh.collect(state)
@@ -283,17 +306,17 @@ class NhentaiLatestWindowTests(unittest.TestCase):
         ), patch.object(nh, "polite_sleep", side_effect=advance_clock):
             _, state, status = nh.collect({"latest_id": 10})
 
-            self.assertEqual(self.search_pages, [1, 2, 4, 6, 3, 4, 5, 6, 7, 8, 7, 6, 5, 4, 3])
+            self.assertEqual(self.search_pages, [1, 2, 4, 6, 3, 4, 5, 6, 7, 8, 9, 8, 7, 6, 5, 4, 3])
             self.assertTrue(status["latest_gap"])
             self.assertEqual(status["latest_gap_floor"], 15)
             self.assertEqual(status["latest_cap"], 20)
-            self.assertEqual(self.detail_ids, list(range(13, 21)))
+            self.assertEqual(self.detail_ids, list(range(11, 21)))
             for _ in range(3):
                 _, state, status = nh.collect(state)
                 if state["latest_id"] == 28:
                     break
 
-        self.assertEqual(self.detail_ids, list(range(13, 29)))
+        self.assertEqual(self.detail_ids, list(range(11, 29)))
         self.assertEqual(state["latest_id"], 28)
         self.assertIsNone(status["latest_gap_floor"])
 
@@ -581,6 +604,25 @@ class NhentaiLatestWindowTests(unittest.TestCase):
         self.assertIsNone(status["latest_resume_floor"])
         self.assertIsNone(status["latest_pending_ids"])
 
+    def test_gap_anchor_validation_and_persistence(self):
+        good = {"next_id": 11, "pages_from_end": 0}
+        invalid = (None, 11, {}, {"next_id": 10}, {"next_id": 12}, {"next_id": True},
+                   {"next_id": "11"}, {"next_id": 11.0}, {"next_id": 11, "extra": 1},
+                   *({**good, "pages_from_end": tail} for tail in (-1, 0.0, True, "0")))
+        for anchor in (*invalid, good):
+            with self.subTest(anchor=anchor), self.mock_search(
+                lambda _, page: self.search_ids([10, 9], page), num_pages=1,
+            ):
+                _, state, status = nh.collect({"latest_id": 10, "latest_gap_anchor": anchor})
+                if anchor is good:
+                    self.assertEqual(state["latest_gap_anchor"], good)
+                    self.assertEqual(status["latest_gap_anchor"], good)
+                else:
+                    self.assertNotIn("latest_gap_anchor", state)
+                    self.assertIsNone(status["latest_gap_anchor"])
+                validate_source_mapping({"nhentai": state})
+                validate_source_mapping({"nhentai": status})
+
     def test_resume_state_is_unchanged_after_error(self):
         def search(session, page):
             if page == 2:
@@ -646,7 +688,7 @@ class NhentaiLatestWindowTests(unittest.TestCase):
         expected = {"search_calls": 1, "detail_calls": 1, "deadline_stage": None,
                     "latest_boundary_page": 1, "latest_window_start": 1,
                     "latest_cap": None, "latest_gap_floor": None, "latest_resume_floor": None,
-                    "latest_pending_ids": None,
+                    "latest_pending_ids": None, "latest_gap_anchor": None,
                     "collect_remaining_before_restart_sec": 0,
                     "collect_entry_remaining_sec": 600, "deadline_sec": 600,
                     "timing": {"nhentai_existing_audit_sec": 12, "hitomi_existing_audit_sec": 420}}

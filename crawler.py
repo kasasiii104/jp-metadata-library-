@@ -1191,7 +1191,7 @@ def main(*, audit_only: bool = False) -> int:
                 "search_calls": 0, "detail_calls": 0, "deadline_stage": None,
                 "latest_boundary_page": None, "latest_window_start": None,
                 "latest_cap": None, "latest_gap_floor": None, "latest_resume_floor": None,
-                "latest_pending_ids": None,
+                "latest_pending_ids": None, "latest_gap_anchor": None,
                 "collect_remaining_before_restart_sec": None, "collect_entry_remaining_sec": None,
                 "deadline_sec": nhentai.NH_COLLECT_DEADLINE_SEC,
                 **result,
