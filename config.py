@@ -169,3 +169,5 @@ NH_DETAIL_MAX_FAILURES = int(os.environ.get("NH_DETAIL_MAX_FAILURES", "3"))
 NH_RUN_DEADLINE_SEC = float(os.environ.get("NH_RUN_DEADLINE_SEC", "420"))
 NH_COLLECT_DEADLINE_SEC = float(os.environ.get("NH_COLLECT_DEADLINE_SEC", "600"))
 NH_REQUEST_TIMEOUT = float(os.environ.get("NH_REQUEST_TIMEOUT", "15"))
+
+# Manual full-crawl trigger for post-apply verification of jp-nhentai-residual-fix (2026-12-09).
