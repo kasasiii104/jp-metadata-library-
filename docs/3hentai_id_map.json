@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-13T13:30:08+00:00",
+  "updated_at": "2026-12-14T05:07:03+00:00",
   "namespaces": {
     "3hentai:<digits>": "Jandapress internal ID",
     "3hentai:g<digits>": "Public /d/ gallery ID"
@@ -2512,6 +2512,27 @@
       "reason": "namespace",
       "store": "records",
       "migrated_at": "2026-12-13T13:30:08+00:00"
+    },
+    {
+      "old_uid": "3hentai:598830",
+      "new_uid": "3hentai:g598830",
+      "reason": "namespace",
+      "store": "catalog",
+      "migrated_at": "2026-12-14T05:07:03+00:00"
+    },
+    {
+      "old_uid": "3hentai:598821",
+      "new_uid": "3hentai:g598821",
+      "reason": "namespace",
+      "store": "catalog",
+      "migrated_at": "2026-12-14T05:07:03+00:00"
+    },
+    {
+      "old_uid": "3hentai:598813",
+      "new_uid": "3hentai:g598813",
+      "reason": "namespace",
+      "store": "records",
+      "migrated_at": "2026-12-14T05:07:03+00:00"
     }
   ]
 }
