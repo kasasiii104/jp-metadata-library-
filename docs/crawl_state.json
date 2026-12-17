@@ -4,76 +4,26 @@
   },
   "hitomi": {
     "resource_base": "https://ltn.gold-usergeneratedcontent.net",
-    "backfill_offset": 43350,
+    "backfill_offset": 43410,
     "backfill_complete": false
   },
   "3hentai": {
     "browse_mode": "browse-query-page",
-    "backfill_page": 1962
+    "backfill_page": 1963
   },
   "hentaifox": {},
   "asmhentai": {
-    "detail_cursor": 64
+    "detail_cursor": 72
   },
   "nhentai": {
     "backfill_complete": false,
     "detail_failures": {},
-    "latest_id": 703662,
+    "latest_id": 703741,
     "backfill_before_id": 697812,
     "backfill_page": 14,
     "backfill_remaining": 2480,
-    "latest_resume_floor": 703663,
+    "latest_resume_floor": 703742,
     "latest_pending_ids": [
-      703663,
-      703664,
-      703665,
-      703666,
-      703667,
-      703668,
-      703669,
-      703670,
-      703671,
-      703672,
-      703673,
-      703674,
-      703675,
-      703676,
-      703677,
-      703678,
-      703683,
-      703684,
-      703685,
-      703686,
-      703687,
-      703689,
-      703690,
-      703692,
-      703693,
-      703695,
-      703698,
-      703699,
-      703700,
-      703701,
-      703702,
-      703703,
-      703707,
-      703710,
-      703711,
-      703721,
-      703722,
-      703723,
-      703724,
-      703725,
-      703726,
-      703727,
-      703728,
-      703729,
-      703734,
-      703735,
-      703737,
-      703739,
-      703740,
-      703741,
       703742,
       703743,
       703744,
@@ -816,11 +766,18 @@
       706515,
       706517,
       706518,
-      706521
+      706521,
+      706538,
+      706539,
+      706540,
+      706561,
+      706563,
+      706564,
+      706565
     ],
     "latest_gap_anchor": {
-      "next_id": 703663,
-      "pages_from_end": 14019
+      "next_id": 703742,
+      "pages_from_end": 14021
     }
   }
 }

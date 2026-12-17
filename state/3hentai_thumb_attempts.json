@@ -5,26 +5,6 @@
       "last_attempt": "2026-11-27T15:14:24.705593+00:00",
       "reason": "https://s9.3hentai.xyz/d600661/thumb.jpg: cannot identify image file <_io.BytesIO object at 0x7638a17847c0>",
       "failures": 1
-    },
-    "596834": {
-      "last_attempt": "2026-12-17T15:14:14.149642+00:00",
-      "reason": "https://s9.3hentai.xyz/d596834/thumb.jpg: _PinnedHTTPSPool(host='s9.3hentai.xyz', port=443): Read timed out.",
-      "failures": 1
-    },
-    "596833": {
-      "last_attempt": "2026-12-17T15:14:14.149642+00:00",
-      "reason": "https://s9.3hentai.xyz/d596833/thumb.jpg: _PinnedHTTPSPool(host='s9.3hentai.xyz', port=443): Read timed out.",
-      "failures": 1
-    },
-    "596832": {
-      "last_attempt": "2026-12-17T15:14:14.149642+00:00",
-      "reason": "https://s9.3hentai.xyz/d596832/thumb.jpg: 520 Server Error: <none> for url: https://s9.3hentai.xyz/d596832/thumb.jpg",
-      "failures": 1
-    },
-    "596621": {
-      "last_attempt": "2026-12-17T15:14:14.149642+00:00",
-      "reason": "https://s9.3hentai.xyz/d596621/thumb.jpg: 520 Server Error: <none> for url: https://s9.3hentai.xyz/d596621/thumb.jpg",
-      "failures": 1
     }
   }
 }
