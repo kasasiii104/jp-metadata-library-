@@ -2,18 +2,18 @@
   "ehentai": {
     "status": "ok",
     "discovered": 50,
-    "accepted_raw": 3,
+    "accepted_raw": 1,
     "message": "",
-    "last_attempt": "2026-12-19T14:12:39+00:00",
-    "accepted": 3,
+    "last_attempt": "2026-12-19T18:27:41+00:00",
+    "accepted": 1,
     "blocked": 0,
     "blocked_reasons": {},
-    "last_success": "2026-12-19T14:12:39+00:00",
+    "last_success": "2026-12-19T18:27:41+00:00",
     "artists_found": 0,
     "groups_found": 0,
-    "works_found": 3,
+    "works_found": 0,
     "characters_found": 0,
-    "tagged_items": 3,
+    "tagged_items": 1,
     "pagination_mode": "global-latest+japanese-next-cursor",
     "latest_pages_fetched": 2,
     "backfill_pages_requested": 4,
@@ -32,24 +32,24 @@
         "listing_container_present": true,
         "listing_observation": "present_nonempty",
         "listing_no_hits": false,
-        "first_gid": "4417021",
-        "last_gid": "4416994",
-        "next_cursor": "4416994",
+        "first_gid": "4417608",
+        "last_gid": "4417582",
+        "next_cursor": "4417582",
         "unique_new_count": 25,
         "repeated_page": false
       },
       {
         "stage": "latest-global:2",
         "query_mode": "global-latest",
-        "requested_cursor": "4416994",
-        "final_url": "https://e-hentai.org/?next=4416994",
+        "requested_cursor": "4417582",
+        "final_url": "https://e-hentai.org/?next=4417582",
         "found_count": 25,
         "listing_container_present": true,
         "listing_observation": "present_nonempty",
         "listing_no_hits": false,
-        "first_gid": "4416993",
-        "last_gid": "4416969",
-        "next_cursor": "4416969",
+        "first_gid": "4417581",
+        "last_gid": "4417556",
+        "next_cursor": "4417556",
         "unique_new_count": 25,
         "repeated_page": false
       }
@@ -57,11 +57,11 @@
     "latest_mode": "global-feed+gdata-language-filter",
     "backfill_mode": "japanese-search-next-cursor",
     "metadata_resolved": 50,
-    "japanese_items": 3,
+    "japanese_items": 1,
     "latest_global_discovered": 50,
     "latest_metadata_found": 50,
-    "latest_japanese_found": 3,
-    "latest_non_japanese_skipped": 47,
+    "latest_japanese_found": 1,
+    "latest_non_japanese_skipped": 49,
     "backfill_japanese_found": 0,
     "partial": false,
     "retry_queued": 0,
@@ -75,45 +75,45 @@
     "accepted_raw": 90,
     "latest_ids": 30,
     "backfill_ids": 60,
-    "total_index": 582665,
+    "total_index": 582739,
     "resource_base": "https://ltn.gold-usergeneratedcontent.net",
     "used_hosts": {
       "https://ltn.gold-usergeneratedcontent.net": 90
     },
     "index_url": "https://ltn.gold-usergeneratedcontent.net/n/index-japanese.nozomi",
     "message": "",
-    "last_attempt": "2026-12-19T14:12:39+00:00",
-    "accepted": 53,
-    "blocked": 37,
+    "last_attempt": "2026-12-19T18:27:41+00:00",
+    "accepted": 66,
+    "blocked": 24,
     "blocked_reasons": {
-      "metadata_unverified": 16,
-      "blocked:ryona": 1,
-      "blocked:bestiality": 2,
-      "blocked:farting": 1,
-      "blocked:male:yaoi": 16,
+      "metadata_unverified": 10,
+      "blocked:bestiality": 1,
+      "blocked:males only": 1,
+      "blocked:male:yaoi": 10,
+      "blocked:snuff": 1,
       "blocked:female:scat": 1
     },
-    "last_success": "2026-12-19T14:12:39+00:00",
+    "last_success": "2026-12-19T18:27:41+00:00",
     "thumbnails_found": 90,
     "thumbnails_missing": 0,
     "thumbnail_samples": [
-      "4417200: https://tn.hitomi.la/bigtn/4/08/73d5f9e36ca24877c4e4a584f6611d05011e3cdb3a0967ccdb617642afd5f084.jpg",
-      "4417199: https://tn.hitomi.la/bigtn/e/c3/296035522318de6933780b0468f2f27feb9d46be0f2ed363e180f0a72699fc3e.jpg",
-      "4417194: https://tn.hitomi.la/bigtn/1/d8/e8fd48d2f2a2eb3e6a3c251f11ad566d69b5e6ef737d9888002fac1a37b44d81.jpg"
+      "4417746: https://tn.hitomi.la/bigtn/3/f8/5bfb37be868e698e8ac1658086efff803406c0b4313f957d9d5e8a735ba92f83.jpg",
+      "4417739: https://tn.hitomi.la/bigtn/2/cc/0adb7d32d35df6ec9b42f648ea9d605c20d4b7f03c6db96351181e345b8e8cc2.jpg",
+      "4417736: https://tn.hitomi.la/bigtn/a/28/14eee0c52f5bd3f4fc742ab68c1683a057c679d2ebcebd9694b16175e816228a.jpg"
     ],
     "thumbnail_cache": {
-      "attempted": 15,
-      "cached": 15,
-      "reused": 31532,
+      "attempted": 26,
+      "cached": 26,
+      "reused": 31547,
       "failed": 0,
       "pending": 0,
       "failures": []
     },
-    "artists_found": 70,
-    "groups_found": 13,
-    "works_found": 64,
-    "characters_found": 53,
-    "tagged_items": 74,
+    "artists_found": 56,
+    "groups_found": 17,
+    "works_found": 61,
+    "characters_found": 48,
+    "tagged_items": 80,
     "partial": false,
     "retry_queued": 0,
     "retry_queue_size": 0,
@@ -133,12 +133,13 @@
   },
   "3hentai": {
     "status": "ok",
-    "discovered": 75,
-    "accepted_raw": 75,
+    "discovered": 73,
+    "accepted_raw": 73,
     "browse_mode": "browse-query-page",
     "detail_errors": 0,
     "languages_detected": {
-      "japanese": 75
+      "japanese": 72,
+      "english": 1
     },
     "language_evidence": {
       "missing": 2
@@ -147,18 +148,21 @@
       "10160 lang='missing' via='missing' title='Newest hentai - 10160'",
       "10161 lang='missing' via='missing' title='Newest hentai - 10161'"
     ],
-    "thumbnails_found": 75,
+    "thumbnails_found": 73,
     "thumbnails_missing": 0,
-    "debug": "page=1 candidates=25 url=http://127.0.0.1:3000/3hentai/search?key=language%3Ajapanese&page=1&sort=recent | page=2 candidates=25 url=http://127.0.0.1:3000/3hentai/search?key=language%3Ajapanese&page=2&sort=recent | page=1973 candidates=25 url=http://127.0.0.1:3000/3hentai/search?key=language%3Ajapanese&page=1973&sort=recent",
+    "debug": "page=1 candidates=23 url=http://127.0.0.1:3000/3hentai/search?key=language%3Ajapanese&page=1&sort=recent | page=2 candidates=25 url=http://127.0.0.1:3000/3hentai/search?key=language%3Ajapanese&page=2&sort=recent | page=1974 candidates=25 url=http://127.0.0.1:3000/3hentai/search?key=language%3Ajapanese&page=1974&sort=recent",
     "message": "",
-    "last_attempt": "2026-12-19T14:12:39+00:00",
-    "accepted": 65,
-    "blocked": 10,
+    "last_attempt": "2026-12-19T18:27:41+00:00",
+    "accepted": 60,
+    "blocked": 13,
     "blocked_reasons": {
-      "metadata_unverified": 5,
-      "blocked:males only": 5
+      "language": 1,
+      "metadata_unverified": 4,
+      "blocked:males only": 4,
+      "blocked:yaoi": 3,
+      "blocked:insect:insect": 1
     },
-    "last_success": "2026-12-19T14:12:39+00:00",
+    "last_success": "2026-12-19T18:27:41+00:00",
     "api_base": "http://127.0.0.1:3000",
     "jandapress_http": 200,
     "search_key": "language:japanese",
@@ -166,39 +170,39 @@
       "mode": "public-search-exact-title+gallery",
       "attempted": 12,
       "cached": 12,
-      "reused": 7868,
+      "reused": 7847,
       "failed": 0,
       "deferred": 0,
       "url_policy_rejected": 0,
       "tracked_failures": 1,
-      "pending": 4596,
+      "pending": 4654,
       "resolved_search_fallbacks": 0,
       "rate_limited": false,
       "upstream_unavailable": false,
       "samples": [
-        "819255: https://s1.3hentai.xyz/d2550155/thumb.jpg -> thumbs/3hentai/819255.webp",
-        "817610: https://s1.3hentai.xyz/d2545658/thumb.jpg -> thumbs/3hentai/817610.webp",
-        "817605: https://s1.3hentai.xyz/d2545659/thumb.jpg -> thumbs/3hentai/817605.webp",
-        "817595: https://s1.3hentai.xyz/d2545474/thumb.jpg -> thumbs/3hentai/817595.webp",
-        "817575: https://s1.3hentai.xyz/d2545475/thumb.jpg -> thumbs/3hentai/817575.webp"
+        "819515: https://s1.3hentai.xyz/d2551552/thumb.jpg -> thumbs/3hentai/819515.webp",
+        "819510: https://s1.3hentai.xyz/d2551551/thumb.jpg -> thumbs/3hentai/819510.webp",
+        "819495: https://s1.3hentai.xyz/d2551534/thumb.jpg -> thumbs/3hentai/819495.webp",
+        "819490: https://s1.3hentai.xyz/d2551487/thumb.jpg -> thumbs/3hentai/819490.webp",
+        "819470: https://s1.3hentai.xyz/d2551457/thumb.jpg -> thumbs/3hentai/819470.webp"
       ],
       "failures": []
     },
     "detail_mode": "search-only",
-    "source_urls_found": 75,
-    "direct_source_urls": 75,
+    "source_urls_found": 73,
+    "direct_source_urls": 73,
     "search_fallback_urls": 0,
     "source_url_samples": [
-      "818410 [direct]: https://3hentai.net/d/818410",
-      "818395 [direct]: https://3hentai.net/d/818395",
-      "818380 [direct]: https://3hentai.net/d/818380",
-      "818375 [direct]: https://3hentai.net/d/818375",
-      "818305 [direct]: https://3hentai.net/d/818305"
+      "819510 [direct]: https://3hentai.net/d/819510",
+      "819515 [direct]: https://3hentai.net/d/819515",
+      "819500 [direct]: https://3hentai.net/d/819500",
+      "819495 [direct]: https://3hentai.net/d/819495",
+      "819490 [direct]: https://3hentai.net/d/819490"
     ],
     "3hentai_debug_samples": [
       {
-        "id_guess": "818410",
-        "title_guess": "[Kumoemon] Ochiru mesu",
+        "id_guess": "819510",
+        "title_guess": "[塩屋こるり] 一週間ぶりにお互いの匂いを貪るP広",
         "top_level_keys": [
           "title",
           "id"
@@ -211,13 +215,13 @@
         "image_like_values": [],
         "real_gallery_url": "",
         "best_thumbnail_url": "",
-        "normalized_source_id": "818410",
+        "normalized_source_id": "819510",
         "normalized_source_url_kind": "search",
-        "normalized_source_url": "https://3hentai.net/search?q=%5BKumoemon%5D+Ochiru+mesu"
+        "normalized_source_url": "https://3hentai.net/search?q=%5B%E5%A1%A9%E5%B1%8B%E3%81%93%E3%82%8B%E3%82%8A%5D+%E4%B8%80%E9%80%B1%E9%96%93%E3%81%B6%E3%82%8A%E3%81%AB%E3%81%8A%E4%BA%92%E3%81%84%E3%81%AE%E5%8C%82%E3%81%84%E3%82%92%E8%B2%AA%E3%82%8BP%E5%BA%83"
       },
       {
-        "id_guess": "818395",
-        "title_guess": "[おりとなぎ] あくたんの母に襲われる話 (バーチャルYouTuber)",
+        "id_guess": "819515",
+        "title_guess": "[Tanakana (Tanaka Natsumi)] Chichitoko - Sequel 2",
         "top_level_keys": [
           "title",
           "id"
@@ -230,13 +234,13 @@
         "image_like_values": [],
         "real_gallery_url": "",
         "best_thumbnail_url": "",
-        "normalized_source_id": "818395",
+        "normalized_source_id": "819515",
         "normalized_source_url_kind": "search",
-        "normalized_source_url": "https://3hentai.net/search?q=%5B%E3%81%8A%E3%82%8A%E3%81%A8%E3%81%AA%E3%81%8E%5D+%E3%81%82%E3%81%8F%E3%81%9F%E3%82%93%E3%81%AE%E6%AF%8D%E3%81%AB%E8%A5%B2%E3%82%8F%E3%82%8C%E3%82%8B%E8%A9%B1+%28%E3%83%90%E3%83%BC%E3%83%81%E3%83%A3%E3%83%ABYouTuber%29"
+        "normalized_source_url": "https://3hentai.net/search?q=%5BTanakana+%28Tanaka+Natsumi%29%5D+Chichitoko+-+Sequel+2"
       },
       {
-        "id_guess": "818380",
-        "title_guess": "[みすりるリム] 夕美",
+        "id_guess": "819500",
+        "title_guess": "[elpyon] 【2026年12月12日】なまがいい(In English)",
         "top_level_keys": [
           "title",
           "id"
@@ -249,9 +253,9 @@
         "image_like_values": [],
         "real_gallery_url": "",
         "best_thumbnail_url": "",
-        "normalized_source_id": "818380",
+        "normalized_source_id": "819500",
         "normalized_source_url_kind": "search",
-        "normalized_source_url": "https://3hentai.net/search?q=%5B%E3%81%BF%E3%81%99%E3%82%8A%E3%82%8B%E3%83%AA%E3%83%A0%5D+%E5%A4%95%E7%BE%8E"
+        "normalized_source_url": "https://3hentai.net/search?q=%5Belpyon%5D+%E3%80%902026%E5%B9%B412%E6%9C%8812%E6%97%A5%E3%80%91%E3%81%AA%E3%81%BE%E3%81%8C%E3%81%84%E3%81%84%28In+English%29"
       }
     ],
     "debug_sample_count": 3,
@@ -263,14 +267,14 @@
     "get_debug_rate_limited": false,
     "get_probe_enriched_items": 0,
     "direct_html_mode": "public-search-card-enrichment",
-    "direct_html_cards": 75,
-    "direct_html_enriched": 75,
+    "direct_html_cards": 73,
+    "direct_html_enriched": 73,
     "direct_html_pages": [
       {
         "page": 1,
         "http_status": 200,
         "final_url": "https://3hentai.net/search?q=language%3Ajapanese&page=1&sort=recent",
-        "cards": 25,
+        "cards": 23,
         "error": "",
         "listing_container_present": true,
         "listing_observation": "present_nonempty"
@@ -285,9 +289,9 @@
         "listing_observation": "present_nonempty"
       },
       {
-        "page": 1973,
+        "page": 1974,
         "http_status": 200,
-        "final_url": "https://3hentai.net/search?q=language%3Ajapanese&page=1973&sort=recent",
+        "final_url": "https://3hentai.net/search?q=language%3Ajapanese&page=1974&sort=recent",
         "cards": 25,
         "error": "",
         "listing_container_present": true,
@@ -295,23 +299,22 @@
       }
     ],
     "gallery_metadata_mode": "public-gallery-tags",
-    "gallery_metadata_attempted": 75,
-    "gallery_metadata_enriched": 70,
-    "gallery_metadata_failed": 5,
+    "gallery_metadata_attempted": 73,
+    "gallery_metadata_enriched": 69,
+    "gallery_metadata_failed": 4,
     "gallery_metadata_stopped": false,
     "gallery_metadata_samples": [
-      "594051: tags=3 artists=0 groups=0 category=doujinshi",
-      "594029: tags=9 artists=0 groups=0 category=doujinshi",
-      "594025: tags=21 artists=0 groups=0 category=doujinshi",
-      "594023: tags=8 artists=0 groups=0 category=doujinshi",
-      "593998: tags=9 artists=0 groups=0 category=doujinshi"
+      "594610: tags=9 artists=0 groups=0 category=doujinshi",
+      "594612: tags=11 artists=0 groups=0 category=doujinshi",
+      "594613: tags=12 artists=0 groups=0 category=doujinshi",
+      "594606: tags=12 artists=0 groups=0 category=doujinshi",
+      "594607: tags=6 artists=0 groups=0 category=doujinshi"
     ],
     "gallery_metadata_failures": [
-      "818380: gallery_no_tags",
-      "818375: gallery_no_tags",
-      "818305: gallery_no_tags",
-      "818300: gallery_no_tags",
-      "818295: gallery_no_tags"
+      "819485: gallery_no_tags",
+      "819325: gallery_no_tags",
+      "819275: gallery_no_tags",
+      "819250: gallery_no_tags"
     ],
     "existing_filter_audit_mode": "public-gallery-metadata",
     "existing_filter_audit_attempted": 1,
@@ -327,22 +330,22 @@
       "g594948: gallery_no_tags"
     ],
     "purged_existing_this_run": 0,
-    "tagged_items": 75,
+    "tagged_items": 73,
     "artists_found": 0,
     "groups_found": 0,
-    "works_found": 60,
-    "characters_found": 56,
+    "works_found": 50,
+    "characters_found": 41,
     "skipped": "hitomi-filter-audit-only",
     "partial": true,
-    "backfill_page_before": 1973,
-    "backfill_page_after": 1974,
+    "backfill_page_before": 1974,
+    "backfill_page_after": 1975,
     "backfill_pages_completed": 1,
     "backfill_pages_failed": 0,
     "id_migration": {
-      "total": 79,
+      "total": 75,
       "by_store": {
-        "catalog": 67,
-        "records": 12
+        "catalog": 65,
+        "records": 10
       },
       "conflicts": 0
     },
@@ -364,11 +367,11 @@
     "repair_corroborated": 0,
     "mislinked_split_held": 0,
     "unresolved_split_groups": 0,
-    "existing_filter_audit_gave_up": 615,
+    "existing_filter_audit_gave_up": 616,
     "existing_filter_audit_gave_up_reasons": {
       "repair_uncorroborated": 330,
       "repair_candidate_http_404": 7,
-      "gallery_no_tags": 122,
+      "gallery_no_tags": 123,
       "gallery_http_404": 47,
       "empty_url": 106,
       "repair_invalid_candidate": 3
@@ -379,10 +382,10 @@
   },
   "filters": {
     "id_migration": {
-      "total": 79,
+      "total": 75,
       "by_store": {
-        "catalog": 67,
-        "records": 12
+        "catalog": 65,
+        "records": 10
       },
       "conflicts": 0
     },
@@ -427,42 +430,42 @@
       "repair_corroborated": 0,
       "mislinked_split_held": 0,
       "unresolved_split_groups": 0,
-      "existing_filter_audit_gave_up": 615,
+      "existing_filter_audit_gave_up": 616,
       "existing_filter_audit_gave_up_reasons": {
         "repair_uncorroborated": 330,
         "repair_candidate_http_404": 7,
-        "gallery_no_tags": 122,
+        "gallery_no_tags": 123,
         "gallery_http_404": 47,
         "empty_url": 106,
         "repair_invalid_candidate": 3
       }
     },
     "hitomi_existing_audit": {
-      "last_run": "2026-12-19T14:12:39+00:00",
-      "eligible": 31424,
+      "last_run": "2026-12-19T18:27:41+00:00",
+      "eligible": 31200,
       "attempted": 200,
-      "verified": 2,
-      "restored": 2,
+      "verified": 6,
+      "restored": 6,
       "blocked": 2,
-      "unverified": 60,
-      "failed": 136,
+      "unverified": 189,
+      "failed": 3,
       "failed_reasons": {
-        "http_404": 43,
-        "metadata_invalid": 93
+        "http_404": 2,
+        "metadata_invalid": 1
       },
       "stopped": false,
-      "remaining_source_rechecks": 31758
+      "remaining_source_rechecks": 31747
     },
     "quarantined_pending_by_source": {
       "hitomi": 1417,
-      "3hentai": 621
+      "3hentai": 620
     },
     "quarantined_blocked_by_source": {
-      "hitomi": 3965,
+      "hitomi": 3969,
       "ehentai": 626,
-      "3hentai": 2440,
+      "3hentai": 2448,
       "asmhentai": 8,
-      "nhentai": 369
+      "nhentai": 372
     },
     "held_existing_unverified": 0
   },
@@ -492,7 +495,7 @@
     "tagged_items": 8,
     "thumbnail_urls": 8,
     "message": "",
-    "last_attempt": "2026-12-19T14:12:39+00:00",
+    "last_attempt": "2026-12-19T18:27:41+00:00",
     "accepted": 70,
     "blocked": 7,
     "blocked_reasons": {
@@ -513,9 +516,9 @@
     "probe_rows": 0,
     "detail_attempts": 8,
     "detail_success": 8,
-    "last_success": "2026-12-19T14:12:39+00:00",
-    "detail_cursor": 48,
-    "detail_cursor_next": 56,
+    "last_success": "2026-12-19T18:27:41+00:00",
+    "detail_cursor": 56,
+    "detail_cursor_next": 64,
     "detail_candidates": 80
   },
   "nhentai": {
@@ -533,27 +536,24 @@
     "latest_gap": false,
     "deadline_reached": false,
     "partial": true,
-    "latest_id_before": 704668,
-    "latest_id_after": 704772,
+    "latest_id_before": 704772,
+    "latest_id_after": 704861,
     "backfill_before_id_before": 697812,
     "backfill_before_id_after": 697812,
     "backfill_remaining": 2480,
-    "last_attempt": "2026-12-19T14:12:39+00:00",
-    "accepted": 45,
-    "blocked": 5,
+    "last_attempt": "2026-12-19T18:27:41+00:00",
+    "accepted": 47,
+    "blocked": 3,
     "blocked_reasons": {
-      "blocked:shotacon": 1,
-      "blocked:amputee": 1,
-      "blocked:title:vore": 1,
-      "blocked:yaoi": 1,
-      "blocked:vore": 1
+      "blocked:yaoi": 2,
+      "blocked:shotacon": 1
     },
-    "last_success": "2026-12-19T14:12:39+00:00",
+    "last_success": "2026-12-19T18:27:41+00:00",
     "thumbnail_cache": {
       "deadline_reached": false,
-      "attempted": 45,
-      "cached": 45,
-      "reused": 2282,
+      "attempted": 47,
+      "cached": 47,
+      "reused": 2327,
       "failed": 0,
       "pending": 0
     },
@@ -564,69 +564,19 @@
       "excluded": 0,
       "stopped": false,
       "errors": [],
-      "last_attempted_id": "704664",
+      "last_attempted_id": "704702",
       "reader_filled": 0,
       "reader_unavailable": 11
     },
-    "search_calls": 12,
+    "search_calls": 13,
     "detail_calls": 50,
     "deadline_stage": null,
-    "latest_boundary_page": 41,
-    "latest_window_start": 38,
-    "latest_cap": 704772,
+    "latest_boundary_page": 40,
+    "latest_window_start": 37,
+    "latest_cap": 704861,
     "latest_gap_floor": null,
-    "latest_resume_floor": 704773,
+    "latest_resume_floor": 704862,
     "latest_pending_ids": [
-      704774,
-      704775,
-      704776,
-      704777,
-      704778,
-      704786,
-      704789,
-      704790,
-      704791,
-      704792,
-      704794,
-      704795,
-      704796,
-      704797,
-      704798,
-      704799,
-      704800,
-      704802,
-      704803,
-      704804,
-      704808,
-      704809,
-      704810,
-      704811,
-      704812,
-      704813,
-      704815,
-      704816,
-      704823,
-      704827,
-      704828,
-      704830,
-      704831,
-      704833,
-      704835,
-      704836,
-      704844,
-      704846,
-      704848,
-      704849,
-      704851,
-      704853,
-      704854,
-      704855,
-      704856,
-      704857,
-      704858,
-      704859,
-      704860,
-      704861,
       704862,
       704863,
       704864,
@@ -1314,19 +1264,34 @@
       707187,
       707190,
       707198,
-      707199
+      707199,
+      707207,
+      707214,
+      707215,
+      707216,
+      707230,
+      707231,
+      707232,
+      707234,
+      707235,
+      707236,
+      707237,
+      707240,
+      707242,
+      707243,
+      707244
     ],
-    "collect_remaining_before_restart_sec": 214.874022841,
-    "collect_entry_remaining_sec": 599.9999845769999,
+    "collect_remaining_before_restart_sec": 207.72014399499994,
+    "collect_entry_remaining_sec": 599.999987603,
     "deadline_sec": 600,
     "timing": {
-      "nhentai_existing_audit_sec": 35.516430467000006,
-      "hitomi_existing_audit_sec": 52.934519857
+      "nhentai_existing_audit_sec": 35.97933851600001,
+      "hitomi_existing_audit_sec": 53.230796276999996
     },
     "latest_gap_anchor": {
-      "next_id": 704773,
-      "pages_from_end": 14036
+      "next_id": 704862,
+      "pages_from_end": 14038
     }
   },
-  "updated_at": "2026-12-19T14:12:39+00:00"
+  "updated_at": "2026-12-19T18:27:41+00:00"
 }
