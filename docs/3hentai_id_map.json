@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-18T22:00:44+00:00",
+  "updated_at": "2026-12-19T01:20:37+00:00",
   "namespaces": {
     "3hentai:<digits>": "Jandapress internal ID",
     "3hentai:g<digits>": "Public /d/ gallery ID"
@@ -4934,6 +4934,13 @@
       "reason": "namespace",
       "store": "records",
       "migrated_at": "2026-12-18T22:00:44+00:00"
+    },
+    {
+      "old_uid": "3hentai:817600",
+      "new_uid": "3hentai:g817600",
+      "reason": "namespace",
+      "store": "records",
+      "migrated_at": "2026-12-19T01:20:37+00:00"
     }
   ]
 }
