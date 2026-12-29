@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-29T01:56:28+00:00",
+  "updated_at": "2026-12-29T09:38:32+00:00",
   "namespaces": {
     "3hentai:<digits>": "Jandapress internal ID",
     "3hentai:g<digits>": "Public /d/ gallery ID"
@@ -11745,6 +11745,118 @@
       "reason": "namespace",
       "store": "records",
       "migrated_at": "2026-12-29T01:56:28+00:00"
+    },
+    {
+      "old_uid": "3hentai:629738",
+      "new_uid": "3hentai:g629738",
+      "reason": "namespace",
+      "store": "catalog",
+      "migrated_at": "2026-12-29T09:38:32+00:00"
+    },
+    {
+      "old_uid": "3hentai:589590",
+      "new_uid": "3hentai:g589590",
+      "reason": "namespace",
+      "store": "catalog",
+      "migrated_at": "2026-12-29T09:38:32+00:00"
+    },
+    {
+      "old_uid": "3hentai:589577",
+      "new_uid": "3hentai:g589577",
+      "reason": "namespace",
+      "store": "catalog",
+      "migrated_at": "2026-12-29T09:38:32+00:00"
+    },
+    {
+      "old_uid": "3hentai:589468",
+      "new_uid": "3hentai:g589468",
+      "reason": "namespace",
+      "store": "catalog",
+      "migrated_at": "2026-12-29T09:38:32+00:00"
+    },
+    {
+      "old_uid": "3hentai:589467",
+      "new_uid": "3hentai:g589467",
+      "reason": "namespace",
+      "store": "catalog",
+      "migrated_at": "2026-12-29T09:38:32+00:00"
+    },
+    {
+      "old_uid": "3hentai:828200",
+      "new_uid": "3hentai:g828200",
+      "reason": "namespace",
+      "store": "records",
+      "migrated_at": "2026-12-29T09:38:32+00:00"
+    },
+    {
+      "old_uid": "3hentai:589598",
+      "new_uid": "3hentai:g589598",
+      "reason": "namespace",
+      "store": "records",
+      "migrated_at": "2026-12-29T09:38:32+00:00"
+    },
+    {
+      "old_uid": "3hentai:589600",
+      "new_uid": "3hentai:g589600",
+      "reason": "namespace",
+      "store": "records",
+      "migrated_at": "2026-12-29T09:38:32+00:00"
+    },
+    {
+      "old_uid": "3hentai:589587",
+      "new_uid": "3hentai:g589587",
+      "reason": "namespace",
+      "store": "records",
+      "migrated_at": "2026-12-29T09:38:32+00:00"
+    },
+    {
+      "old_uid": "3hentai:589585",
+      "new_uid": "3hentai:g589585",
+      "reason": "namespace",
+      "store": "records",
+      "migrated_at": "2026-12-29T09:38:32+00:00"
+    },
+    {
+      "old_uid": "3hentai:589582",
+      "new_uid": "3hentai:g589582",
+      "reason": "namespace",
+      "store": "records",
+      "migrated_at": "2026-12-29T09:38:32+00:00"
+    },
+    {
+      "old_uid": "3hentai:589581",
+      "new_uid": "3hentai:g589581",
+      "reason": "namespace",
+      "store": "records",
+      "migrated_at": "2026-12-29T09:38:32+00:00"
+    },
+    {
+      "old_uid": "3hentai:589580",
+      "new_uid": "3hentai:g589580",
+      "reason": "namespace",
+      "store": "records",
+      "migrated_at": "2026-12-29T09:38:32+00:00"
+    },
+    {
+      "old_uid": "3hentai:589575",
+      "new_uid": "3hentai:g589575",
+      "reason": "namespace",
+      "store": "records",
+      "migrated_at": "2026-12-29T09:38:32+00:00"
+    },
+    {
+      "old_uid": "3hentai:589589",
+      "new_uid": "3hentai:g589589",
+      "reason": "namespace",
+      "store": "records",
+      "migrated_at": "2026-12-29T09:38:32+00:00"
+    },
+    {
+      "old_uid": "3hentai:589470",
+      "new_uid": "3hentai:g589470",
+      "reason": "namespace",
+      "store": "records",
+      "migrated_at": "2026-12-29T09:38:32+00:00"
     }
   ]
 }
